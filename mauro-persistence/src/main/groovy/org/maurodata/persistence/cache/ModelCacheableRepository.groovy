@@ -147,6 +147,10 @@ class ModelCacheableRepository<M extends Model> extends AdministeredItemCacheabl
             ((CodeSetRepository) repository).addTerm(uuid, termId)
         }
 
+        void addTerms(@NonNull Collection<CodeSetTermDTO> codeSetTerms) {
+            ((CodeSetRepository) repository).addTerms(codeSetTerms)
+        }
+
         // Not cached
         Long removeAllAssociations(@NonNull Collection<UUID> uuids) {
             ((CodeSetRepository) repository).removeTermAssociations(uuids)

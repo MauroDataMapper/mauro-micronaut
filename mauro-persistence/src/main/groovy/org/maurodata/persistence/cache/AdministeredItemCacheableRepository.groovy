@@ -145,6 +145,10 @@ abstract class AdministeredItemCacheableRepository<I extends AdministeredItem> e
             ((TermRepository) repository).readAllByTerminologyIdIn(terminologyIds)
         }
 
+        List<Term> readAllByIdIn(Collection<UUID> termIds) {
+            ((TermRepository) repository).readAllByIdIn(termIds)
+        }
+
         List<UUID> readAllIdByTerminologyIdIn(Collection<UUID> terminologyIds) {
             ((TermRepository) repository).readAllIdByTerminologyIdIn(terminologyIds)
         }
