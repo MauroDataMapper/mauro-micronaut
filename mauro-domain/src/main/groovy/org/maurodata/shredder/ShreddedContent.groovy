@@ -9,6 +9,7 @@ import org.maurodata.domain.dataflow.DataFlow
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.domain.datamodel.DataType
 import org.maurodata.domain.datamodel.EnumerationValue
@@ -43,6 +44,7 @@ class ShreddedContent {
     Set<DataType> dataTypes = []
     Set<DataElement> dataElements = []
     Set<DataComponent> dataComponents = []
+    Set<DataComponentItem> dataComponentItems = []
     Set<EnumerationValue> enumerationValues = []
     Set<Terminology> terminologies = []
     Set<Term> terms = []
@@ -77,6 +79,7 @@ class ShreddedContent {
         administeredItems.addAll(dataTypes)
         administeredItems.addAll(dataElements)
         administeredItems.addAll(dataComponents)
+        administeredItems.addAll(dataComponentItems)
         administeredItems.addAll(enumerationValues)
         administeredItems.addAll(terminologies)
         administeredItems.addAll(terms)
@@ -138,6 +141,8 @@ class ShreddedContent {
             dataElements.add((DataElement) administeredItem)
         } else if (administeredItem instanceof DataComponent) {
             dataComponents.add((DataComponent) administeredItem)
+        } else if (administeredItem instanceof DataComponentItem) {
+            dataComponentItems.add((DataComponentItem) administeredItem)
         } else if (administeredItem instanceof EnumerationValue) {
             enumerationValues.add((EnumerationValue) administeredItem)
         } else if (administeredItem instanceof Terminology) {
@@ -246,6 +251,8 @@ class ShreddedContent {
                 dataModel.dataComponents.add(component)
                 component.dataModel = dataModel
             }
+            component.dataComponentItems = dataComponentItems.findAll { it.dataComponent?.id == component.id } as List<DataComponentItem>
+            component.dataComponentItems.each { it.dataComponent = component }
         }
 
         dataFlows.each {dataFlow ->

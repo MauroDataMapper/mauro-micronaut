@@ -7,6 +7,8 @@ import org.maurodata.domain.model.Path
 class ItemLinkGraphReference {
     UUID id
     UUID targetId
+    String targetDomainType
     String type
     Path sourcePath
+    Map<String, String> metadata = [:]
 }

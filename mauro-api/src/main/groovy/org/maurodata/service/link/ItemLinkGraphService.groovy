@@ -152,6 +152,7 @@ class ItemLinkGraphService {
                             id: reference.id,
                             type: reference.type,
                             path: resolved.path?.toString(),
+                            metadata: includeMetadata ? (reference.metadata ?: [:]) : null,
                             sourceId: source?.id,
                             sourceDomainType: source?.domainType,
                             targetId: target.id,
@@ -179,6 +180,67 @@ class ItemLinkGraphService {
             addAnnotations(graph, domainItemsByKey)
         }
         graph
+    }
+
+    /** Traverses links whose source is the supplied item; used for root-to-refinement expansion. */
+    ItemLinkGraphDTO traverseOutgoing(AdministeredItem root, List<String> requestedTypes,
+                                      boolean includeMetadata, boolean includeAnnotations) {
+        if (!requestedTypes) throw new HttpStatusException(HttpStatus.BAD_REQUEST, 'At least one link type must be selected')
+        Map<String, ItemLinkGraphProvider> providers = providersByType()
+        List<String> types = requestedTypes.findAll { it != null && !it.trim().isEmpty() }.unique()
+        List<String> unsupported = types.findAll { !providers.containsKey(it) }
+        if (!types || unsupported) {
+            throw new HttpStatusException(HttpStatus.BAD_REQUEST,
+                unsupported ? "Unsupported link type(s): ${unsupported.join(', ')}" : 'At least one link type must be selected')
+        }
+        List<ItemLinkGraphProvider> selectedProviders = types.collect { providers[it] }
+            .sort(false) { ItemLinkGraphProvider provider -> provider.type }
+        ItemLinkGraphDTO graph = new ItemLinkGraphDTO()
+        Map<String, ItemLinkItemDTO> itemsByKey = [:]
+        Map<String, AdministeredItem> domainItemsByKey = [:]
+        Set<String> linksById = [] as Set<String>
+        Set<String> expanded = [] as Set<String>
+        ItemLinkPathResolver.ResolutionContext context = itemLinkPathResolver.newResolutionContext()
+        addItem(root, graph, itemsByKey, domainItemsByKey, context)
+        List<AdministeredItem> frontier = [root]
+
+        while (frontier) {
+            List<AdministeredItem> current = frontier.findAll { AdministeredItem item -> expanded.add(itemKey(item)) }
+            List<AdministeredItem> next = []
+            selectedProviders.each { ItemLinkGraphProvider provider ->
+                provider.findLinksFromSources(current).each { ItemLinkGraphReference reference ->
+                    AdministeredItem source = current.find { AdministeredItem candidate ->
+                        candidate.path && reference.sourcePath &&
+                            (candidate.path.localPath().toString() == reference.sourcePath.toString() || candidate.path.toString() == reference.sourcePath.toString())
+                    }
+                    AdministeredItem target = resolveOutgoingTarget(reference)
+                    if (!source) return
+                    if (target && !accessControlService.canDoRole(Role.READER, target)) return
+                    addLink(graph, linksById, new ItemLinkDTO(id: reference.id, type: reference.type,
+                        path: reference.sourcePath?.toString(), sourceId: source.id, sourceDomainType: source.domainType,
+                        targetId: reference.targetId, targetDomainType: reference.targetDomainType,
+                        metadata: includeMetadata ? (reference.metadata ?: [:]) : null))
+                    if (target) {
+                        String key = itemKey(target)
+                        if (!itemsByKey.containsKey(key)) addItem(target, graph, itemsByKey, domainItemsByKey, context)
+                        if (!expanded.contains(key) && !next.any { AdministeredItem item -> itemKey(item) == key }) next << target
+                    }
+                }
+            }
+            frontier = next
+        }
+        if (includeMetadata) addMetadata(graph, domainItemsByKey)
+        if (includeAnnotations) addAnnotations(graph, domainItemsByKey)
+        graph
+    }
+
+    private AdministeredItem resolveOutgoingTarget(ItemLinkGraphReference reference) {
+        switch (reference.targetDomainType) {
+            case 'DataComponent': return dataComponentRepository.readById(reference.targetId)
+            case 'DataClass': return dataClassRepository.readById(reference.targetId)
+            case 'DataElement': return dataElementRepository.readById(reference.targetId)
+            default: return null
+        }
     }
 
     private List<AdministeredItem> loadChildren(AdministeredItem parent, Set<UUID> participatingIds) {

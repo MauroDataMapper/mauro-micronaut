@@ -14,8 +14,10 @@ import org.maurodata.domain.facet.ItemLink
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.api.facet.DataComponentCreateDTO
+import org.maurodata.api.facet.DataComponentItemCreateDTO
 import org.maurodata.persistence.ContentsService
 import org.maurodata.persistence.cache.AdministeredItemCacheableRepository
 import org.maurodata.persistence.cache.FacetCacheableRepository
@@ -37,11 +39,13 @@ class DataFlowNetworkService {
     @Inject VisiblePathModelResolver visiblePathModelResolver
     @Inject FacetCacheableRepository.ItemLinkCacheableRepository itemLinkRepository
     @Inject AdministeredItemCacheableRepository.DataComponentCacheableRepository dataComponentRepository
+    @Inject AdministeredItemCacheableRepository.DataComponentItemCacheableRepository dataComponentItemRepository
     @Inject AdministeredItemCacheableRepository.DataClassCacheableRepository dataClassRepository
     @Inject AdministeredItemCacheableRepository.DataElementCacheableRepository dataElementRepository
     @Inject ModelCacheableRepository.DataModelCacheableRepository dataModelRepository
     @Inject PathPrefixTypeLookup pathPrefixTypeLookup
     @Inject ContentsService contentsService
+    @Inject DataComponentRefinementService componentRefinementService
 
     List<ItemLink> list(AdministeredItem target) {
         itemLinkRepository.readAllByMultiFacetAwareItemIdAndType(target.id, DATA_FLOW_LINK_TYPE) as List<ItemLink>
@@ -49,11 +53,15 @@ class DataFlowNetworkService {
 
     // ItemLinks are stored on the target item; each Path identifies the source item.
     ItemLink create(AdministeredItem target, String pathString) {
+        create(target, pathString, [:])
+    }
+
+    ItemLink create(AdministeredItem target, String pathString, Map<String, String> metadata) {
         Path path = normaliseAndValidate(pathString, target)
         if (list(target).any { ItemLink itemLink -> itemLink.path?.toString() == path.toString() }) {
             throw new HttpStatusException(HttpStatus.CONFLICT, 'This data flow path already exists on the item')
         }
-        itemLinkRepository.save(new ItemLink(type: DATA_FLOW_LINK_TYPE, path: path).tap {
+        itemLinkRepository.save(new ItemLink(type: DATA_FLOW_LINK_TYPE, path: path, metadata: metadata ?: [:]).tap {
             multiFacetAwareItem = target
             multiFacetAwareItemId = target.id
             multiFacetAwareItemDomainType = target.domainType
@@ -74,6 +82,7 @@ class DataFlowNetworkService {
             pathRepository.readParentItems(component)
             component.updatePath()
             component.updateBreadcrumbs()
+            component.dataComponentItems = dataComponentItemRepository.readAllByDataComponent(component) ?: []
         }
         components
     }
@@ -109,17 +118,38 @@ class DataFlowNetworkService {
         pathRepository.readParentItems(component)
         component.updatePath()
 
+        (request.items ?: [] as List<DataComponentItemCreateDTO>).each { DataComponentItemCreateDTO itemRequest ->
+            if (!itemRequest?.label?.trim() || !itemRequest.kind?.trim()) {
+                throw new HttpStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    'Each DataComponentItem requires a label and kind')
+            }
+            DataComponentItem item = new DataComponentItem(
+                label: itemRequest.label.trim(), description: itemRequest.description,
+                kind: itemRequest.kind.trim(), dataType: itemRequest.dataType, value: itemRequest.value).tap {
+                parent = component
+                updateCreationProperties()
+                catalogueUser = accessControlService.getUser()
+            }
+            dataComponentItemRepository.save(item)
+            item.updatePath()
+            component.dataComponentItems << item
+        }
+
+        if (request.refinesComponentPath?.trim()) {
+            componentRefinementService.create(dataModelId, component.id, request.refinesComponentPath)
+        }
+
         (request.consumes ?: [] as List<DataFlowSourceCreateDTO>).each { DataFlowSourceCreateDTO consume ->
             if (!consume?.path?.trim()) {
                 throw new HttpStatusException(HttpStatus.UNPROCESSABLE_ENTITY, 'Each consumes entry requires a path')
             }
-            create(component, consume.path)
+            create(component, consume.path, consume.metadata)
         }
 
         (request.produces ?: [] as List<DataFlowSourceCreateDTO>).each { DataFlowSourceCreateDTO produce ->
             AdministeredItem producedTarget = resolveProducedTarget(dataModel, produce?.path)
             accessControlService.checkRole(Role.EDITOR, producedTarget)
-            create(producedTarget, component.path.localPath().toString())
+            create(producedTarget, component.path.localPath().toString(), produce.metadata)
         }
         component
     }
@@ -134,6 +164,7 @@ class DataFlowNetworkService {
         accessControlService.checkRole(Role.READER, component)
         pathRepository.readParentItems(component)
         component.updatePath()
+        component.dataComponentItems = dataComponentItemRepository.readAllByDataComponent(component) ?: []
         component
     }
 

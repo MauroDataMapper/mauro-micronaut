@@ -56,7 +56,7 @@ class DataFlowNetworkController extends ItemController<ItemLink> implements Data
     ItemLinkDTO create(String domainType, UUID domainId, @Body DataFlowSourceCreateDTO request) {
         AdministeredItem target = readAdministeredItem(domainType, domainId)
         accessControlService.checkRole(Role.EDITOR, target)
-        ItemLink created = dataFlowNetworkService.create(target, request?.path)
+        ItemLink created = dataFlowNetworkService.create(target, request?.path, request?.metadata)
         toDTO(created)
     }
 
@@ -117,6 +117,6 @@ class DataFlowNetworkController extends ItemController<ItemLink> implements Data
     }
 
     private static ItemLinkDTO toDTO(ItemLink facet) {
-        new ItemLinkDTO(id: facet.id, type: facet.type, path: facet.path?.toString())
+        new ItemLinkDTO(id: facet.id, type: facet.type, path: facet.path?.toString(), metadata: facet.metadata ?: [:])
     }
 }

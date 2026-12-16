@@ -13,13 +13,13 @@ abstract class ItemLinkRepository implements FacetRepository<ItemLink> {
     abstract Set<ItemLink> readAllByMultiFacetAwareItemIdAndType(UUID ownerId, String type)
     abstract Set<ItemLink> readAllByMultiFacetAwareItemIdInAndType(Collection<UUID> ownerIds, String type)
 
-    @Query('''select id, multi_facet_aware_item_id as target_id, type, path
+    @Query('''select id, multi_facet_aware_item_id as target_id, multi_facet_aware_item_domain_type as target_domain_type, type, path, metadata
               from core.item_link
               where type = :type and multi_facet_aware_item_id in (:ownerIds)
               order by multi_facet_aware_item_id, path''')
     abstract List<ItemLinkGraphRow> readGraphRowsByMultiFacetAwareItemIdInAndType(Collection<UUID> ownerIds, String type)
 
-    @Query('''select link.id, link.multi_facet_aware_item_id as target_id, link.type, link.path
+    @Query('''select link.id, link.multi_facet_aware_item_id as target_id, link.multi_facet_aware_item_domain_type as target_domain_type, link.type, link.path, link.metadata
               from core.item_link link
               join (
                 select id from datamodel.data_class where data_model_id = :dataModelId and parent_data_class_id is null
@@ -30,7 +30,7 @@ abstract class ItemLinkRepository implements FacetRepository<ItemLink> {
               order by link.multi_facet_aware_item_id, link.path''')
     abstract List<ItemLinkGraphRow> readGraphRowsOwnedByDataModelChildren(UUID dataModelId, String type)
 
-    @Query('''select link.id, link.multi_facet_aware_item_id as target_id, link.type, link.path
+    @Query('''select link.id, link.multi_facet_aware_item_id as target_id, link.multi_facet_aware_item_domain_type as target_domain_type, link.type, link.path, link.metadata
               from core.item_link link
               join (
                 select id from datamodel.data_class where parent_data_class_id = :dataClassId

@@ -21,4 +21,11 @@ interface ItemLinkGraphApi {
                                            @QueryValue(value = "includeChildren", defaultValue = "false") boolean includeChildren,
                                            @QueryValue(value = "includeMetadata", defaultValue = "false") boolean includeMetadata,
                                            @QueryValue(value = "includeAnnotations", defaultValue = "false") boolean includeAnnotations)
+
+    @Get(Paths.ITEM_LINK_OUTGOING_GRAPH)
+    ItemLinkGraphDTO traverseOutgoingLinks(@NonNull String domainType,
+                                           @NonNull UUID domainId,
+                                           @QueryValue("linkTypes") @NonNull List<String> linkTypes,
+                                           @QueryValue(value = "includeMetadata", defaultValue = "false") boolean includeMetadata,
+                                           @QueryValue(value = "includeAnnotations", defaultValue = "false") boolean includeAnnotations)
 }

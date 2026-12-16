@@ -13,4 +13,5 @@ class ItemLinkDTO {
     String sourceDomainType
     UUID targetId
     String targetDomainType
+    Map<String, String> metadata
 }

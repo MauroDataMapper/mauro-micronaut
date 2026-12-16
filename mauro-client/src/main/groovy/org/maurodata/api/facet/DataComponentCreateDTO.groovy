@@ -7,6 +7,9 @@ import io.micronaut.core.annotation.Introspected
 @Introspected
 class DataComponentCreateDTO {
     String label
+    /** Optional path to the same-DataModel component that this new component refines. */
+    String refinesComponentPath
+    List<DataComponentItemCreateDTO> items = []
     List<DataFlowSourceCreateDTO> consumes = []
     List<DataFlowSourceCreateDTO> produces = []
 }

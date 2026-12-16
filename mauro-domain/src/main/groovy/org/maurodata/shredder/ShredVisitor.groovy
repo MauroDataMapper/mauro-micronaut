@@ -9,6 +9,7 @@ import org.maurodata.domain.dataflow.DataFlow
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.domain.datamodel.DataType
 import org.maurodata.domain.datamodel.EnumerationValue
@@ -94,6 +95,9 @@ class ShredVisitor extends GenericDomainTraversalVisitor implements ItemHandler 
         }
         if (item instanceof DataComponent) {
             shreddedContent.dataComponents.add((DataComponent) item)
+        }
+        if (item instanceof DataComponentItem) {
+            shreddedContent.dataComponentItems.add((DataComponentItem) item)
         }
         if (item instanceof EnumerationValue) {
             shreddedContent.enumerationValues.add((EnumerationValue) item)

@@ -146,7 +146,12 @@ class DataModel extends Model implements ItemReferencer, DiffableItem<DataModel>
         }
         cloned.dataClasses = clonedDataClasses
         cloned.dataComponents = dataComponents.collect {
-            it.clone().tap {DataComponent clonedComponent -> clonedComponent.dataModel = cloned}
+            it.clone().tap {DataComponent clonedComponent ->
+                clonedComponent.dataModel = cloned
+                clonedComponent.dataComponentItems = it.dataComponentItems.collect { DataComponentItem item ->
+                    item.clone().tap { DataComponentItem clonedItem -> clonedItem.dataComponent = clonedComponent }
+                }
+            }
         }
         List<DataClass> clonedChildren = clonedChildDataClassLookup.values() as List<DataClass>
         clonedChildren.addAll(clonedDataClasses)

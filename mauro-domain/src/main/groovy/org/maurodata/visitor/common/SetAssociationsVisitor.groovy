@@ -10,6 +10,7 @@ import org.maurodata.domain.dataflow.DataFlow
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
 import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.domain.datamodel.DataType
 import org.maurodata.domain.datamodel.EnumerationValue
@@ -179,6 +180,9 @@ class SetAssociationsVisitor extends GenericDomainTraversalVisitor implements It
             }
             for (DataComponent component : dataModel.dataComponents) {
                 component.dataModel = dataModel
+                for (DataComponentItem componentItem : component.dataComponentItems) {
+                    componentItem.dataComponent = component
+                }
             }
         }
         if (item instanceof DataClass) {

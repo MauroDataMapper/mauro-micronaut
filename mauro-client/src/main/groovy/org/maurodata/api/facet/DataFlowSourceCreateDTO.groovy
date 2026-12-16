@@ -7,4 +7,5 @@ import io.micronaut.core.annotation.Introspected
 @CompileStatic
 class DataFlowSourceCreateDTO {
     String path
+    Map<String, String> metadata = [:]
 }

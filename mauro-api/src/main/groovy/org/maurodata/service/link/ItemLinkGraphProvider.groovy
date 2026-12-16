@@ -8,4 +8,5 @@ interface ItemLinkGraphProvider {
     String getLabel()
     List<ItemLinkGraphReference> findLinksOwnedByTargets(Collection<UUID> targetIds)
     List<ItemLinkGraphReference> findLinksOwnedByDirectChildren(AdministeredItem parent)
+    List<ItemLinkGraphReference> findLinksFromSources(Collection<AdministeredItem> sources)
 }

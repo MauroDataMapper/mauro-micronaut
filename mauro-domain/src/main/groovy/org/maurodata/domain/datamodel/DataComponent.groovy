@@ -6,6 +6,7 @@ import groovy.transform.CompileStatic
 import groovy.transform.MapConstructor
 import io.micronaut.core.annotation.Introspected
 import io.micronaut.data.annotation.MappedEntity
+import io.micronaut.data.annotation.Relation
 import io.micronaut.data.annotation.Transient
 import org.maurodata.domain.model.AdministeredItem
 import org.maurodata.domain.model.Item
@@ -32,6 +33,9 @@ class DataComponent extends ModelItem<DataModel> implements DiffableItem<DataCom
     static final String DATA_FLOW_TYPE = 'DataFlow'
 
     String type
+
+    @Relation(value = Relation.Kind.ONE_TO_MANY, mappedBy = 'dataComponent')
+    List<DataComponentItem> dataComponentItems = []
 
     @JsonIgnore
     DataModel dataModel
@@ -102,6 +106,7 @@ class DataComponent extends ModelItem<DataModel> implements DiffableItem<DataCom
         super.copyInto(into)
         DataComponent intoComponent = (DataComponent) into
         intoComponent.type = type
+        intoComponent.dataComponentItems = ItemUtils.copyItems(dataComponentItems, intoComponent.dataComponentItems)
         intoComponent.dataModel = ItemUtils.copyItem(dataModel, intoComponent.dataModel)
     }
 

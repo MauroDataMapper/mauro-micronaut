@@ -51,4 +51,17 @@ class ItemLinkGraphController implements ItemLinkGraphApi, AdministeredItemReade
         accessControlService.checkRole(Role.READER, target)
         itemLinkGraphService.traverse(target, linkTypes, includeChildren, includeMetadata, includeAnnotations)
     }
+
+    @Override
+    @Audit
+    @Operation(operationId = 'traverseOutgoingItemLinks', summary = 'Traverse outgoing item links for a graph',
+        description = 'Returns a breadth-first graph following selected links whose source is the supplied item.')
+    @Get(Paths.ITEM_LINK_OUTGOING_GRAPH)
+    ItemLinkGraphDTO traverseOutgoingLinks(String domainType, UUID domainId, @QueryValue('linkTypes') List<String> linkTypes,
+                                           @QueryValue(value = 'includeMetadata', defaultValue = 'false') boolean includeMetadata,
+                                           @QueryValue(value = 'includeAnnotations', defaultValue = 'false') boolean includeAnnotations) {
+        AdministeredItem source = readAdministeredItem(domainType, domainId)
+        accessControlService.checkRole(Role.READER, source)
+        itemLinkGraphService.traverseOutgoing(source, linkTypes, includeMetadata, includeAnnotations)
+    }
 }

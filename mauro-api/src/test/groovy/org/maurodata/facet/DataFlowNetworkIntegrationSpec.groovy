@@ -5,6 +5,8 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.maurodata.api.facet.DataFlowSourceCreateDTO
 import org.maurodata.api.facet.DataComponentCreateDTO
+import org.maurodata.api.facet.DataComponentItemCreateDTO
+import org.maurodata.api.facet.DataComponentRefinementApi
 import org.maurodata.api.facet.DataFlowNetworkApi
 import org.maurodata.api.link.ItemLinkDTO
 import org.maurodata.api.link.ItemLinkGraphApi
@@ -39,6 +41,7 @@ import spock.lang.Shared
 @Singleton
 class DataFlowNetworkIntegrationSpec extends CommonDataSpec {
     @Shared @Inject DataFlowNetworkApi dataFlowNetworkApi
+    @Shared @Inject DataComponentRefinementApi componentRefinementApi
     @Shared @Inject DataFlowNetworkService dataFlowNetworkService
     @Shared @Inject ItemLinkGraphApi itemLinkGraphApi
     @Shared @Inject FacetCacheableRepository.ItemLinkCacheableRepository itemLinkRepository
@@ -89,6 +92,102 @@ class DataFlowNetworkIntegrationSpec extends CommonDataSpec {
 
         then:
         dataFlowNetworkApi.list('DataComponent', dataComponentId).count == 0
+    }
+
+    void 'ItemLink metadata is persisted and returned with graph links when requested'() {
+        when:
+        ItemLinkDTO created = dataFlowNetworkApi.create('DataComponent', dataComponentId,
+            new DataFlowSourceCreateDTO(path: 'dc:DataFlow source', metadata: ['lineage.valueDomain': '["A","B"]', 'lineage.status': 'inferred']))
+        ItemLinkGraphDTO graph = itemLinkGraphApi.traverseIncomingLinks(
+            'DataComponent', dataComponentId, ['DataFlow'], false, true, false)
+
+        then:
+        created.metadata == ['lineage.valueDomain': '["A","B"]', 'lineage.status': 'inferred']
+        graph.links.size() == 1
+        graph.links[0].metadata == created.metadata
+    }
+
+    void 'component creation atomically adds a same-DataModel refinement and graph traversal expands it'() {
+        given:
+        DataComponent root = dataFlowNetworkApi.showDataFlowNetworkComponent(dataModelId, dataComponentId)
+
+        when:
+        DataComponent refined = dataFlowNetworkApi.createDataFlowNetworkComponent(dataModelId,
+            new DataComponentCreateDTO(label: 'Refined process', refinesComponentPath: root.path.localPath().toString()))
+        List<ItemLinkDTO> refinementLinks = componentRefinementApi.listRefinements(dataModelId, refined.id).items
+        ItemLinkGraphDTO graph = itemLinkGraphApi.traverseOutgoingLinks(
+            'DataComponent', root.id, ['has refinement'], false, false)
+
+        then:
+        refinementLinks.size() == 1
+        refinementLinks[0].type == 'has refinement'
+        refinementLinks[0].path == root.path.localPath().toString()
+        componentRefinementApi.listRootComponents(dataModelId).items*.id.contains(root.id)
+        !componentRefinementApi.listRootComponents(dataModelId).items*.id.contains(refined.id)
+        graph.items*.id as Set == ([root.id, refined.id] as Set)
+        graph.links.size() == 1
+        graph.links[0].sourceId == root.id
+        graph.links[0].targetId == refined.id
+    }
+
+    void 'component creation rejects unresolved or cross-model refinement targets atomically'() {
+        when:
+        dataFlowNetworkApi.createDataFlowNetworkComponent(dataModelId,
+            new DataComponentCreateDTO(label: 'Invalid refinement', refinesComponentPath: 'dc:DataFlow source'))
+
+        then:
+        HttpClientResponseException invalidTarget = thrown()
+        invalidTarget.status == HttpStatus.UNPROCESSABLE_ENTITY
+        !dataFlowNetworkApi.listDataFlowNetworkComponents(dataModelId).items*.label.contains('Invalid refinement')
+
+        when:
+        dataFlowNetworkApi.createDataFlowNetworkComponent(dataModelId,
+            new DataComponentCreateDTO(label: 'Cross model refinement', refinesComponentPath: 'dm:Other$1.0.0|dcp:DataFlow%3A%20Other'))
+
+        then:
+        HttpClientResponseException crossModelTarget = thrown()
+        crossModelTarget.status == HttpStatus.UNPROCESSABLE_ENTITY
+        !dataFlowNetworkApi.listDataFlowNetworkComponents(dataModelId).items*.label.contains('Cross model refinement')
+    }
+
+    void 'components own pathable typed value Items'() {
+        when:
+        DataComponent component = dataFlowNetworkApi.createDataFlowNetworkComponent(dataModelId,
+            new DataComponentCreateDTO(label: 'Age derivation', items: [
+                new DataComponentItemCreateDTO(label: 'snapshot_year', kind: 'parameter', dataType: 'integer', value: '2025'),
+                new DataComponentItemCreateDTO(label: 'age_band', kind: 'output_port', dataType: 'string')
+            ]))
+
+        then:
+        component.dataComponentItems*.label as Set == ['snapshot_year', 'age_band'] as Set
+        component.dataComponentItems.find { it.label == 'snapshot_year' }.value == '2025'
+        component.dataComponentItems.find { it.label == 'snapshot_year' }.kind == 'parameter'
+        component.dataComponentItems.find { it.label == 'snapshot_year' }.path.lastPathNode().prefix == 'dci'
+        dataFlowNetworkApi.showDataFlowNetworkComponent(dataModelId, component.id).dataComponentItems*.label as Set ==
+            ['snapshot_year', 'age_band'] as Set
+
+        when:
+        dataFlowNetworkApi.deleteDataFlowNetworkComponent(dataModelId, component.id)
+
+        then:
+        !dataFlowNetworkApi.listDataFlowNetworkComponents(dataModelId).items*.id.contains(component.id)
+    }
+
+    void 'refinement path remains as a notional pointer after its source component is deleted'() {
+        given:
+        DataComponent root = dataFlowNetworkApi.showDataFlowNetworkComponent(dataModelId, dataComponentId)
+        DataComponent refined = dataFlowNetworkApi.createDataFlowNetworkComponent(dataModelId,
+            new DataComponentCreateDTO(label: 'Refined process with dangling source',
+                refinesComponentPath: root.path.localPath().toString()))
+        String originalPath = root.path.localPath().toString()
+
+        when:
+        dataFlowNetworkApi.deleteDataFlowNetworkComponent(dataModelId, root.id)
+        List<ItemLinkDTO> refinementLinks = componentRefinementApi.listRefinements(dataModelId, refined.id).items
+
+        then:
+        refinementLinks.size() == 1
+        refinementLinks[0].path == originalPath
     }
 
     void 'DataFlow API creates lists shows and deletes DataComponents'() {
@@ -427,7 +526,7 @@ class DataFlowNetworkIntegrationSpec extends CommonDataSpec {
             'DataClass', targetDataClassId, ['DataFlow'], false, true, true)
 
         then:
-        kinds.items*.type == ['DataFlow']
+        kinds.items*.type == ['DataFlow', 'has refinement']
         graph.items*.id == [targetDataClassId, targetFlow.id, sourceDataClassId, sourceFlow.id, furtherSource.id]
         graph.items*.domainType == ['DataClass', 'DataComponent', 'DataClass', 'DataComponent', 'DataClass']
         graph.items[0].owningModel.id == dataModelId

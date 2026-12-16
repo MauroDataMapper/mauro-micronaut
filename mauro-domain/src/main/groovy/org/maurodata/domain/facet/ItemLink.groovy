@@ -23,6 +23,10 @@ class ItemLink extends Facet {
     @TypeDef(type = DataType.STRING, converter = Path.PathConverter)
     Path path
 
+    /** Namespaced string-valued assertions carried by this relationship. */
+    @TypeDef(type = DataType.JSON)
+    Map<String, String> metadata = [:]
+
     @Override
     <T> T accept(DomainVisitor<T> visitor) {
         visitor.visitItemLink(this)
@@ -48,6 +52,7 @@ class ItemLink extends Facet {
         ItemLink intoItemLink = (ItemLink) into
         intoItemLink.type = type
         intoItemLink.path = path ? new Path(path.toString()) : null
+        intoItemLink.metadata = metadata ? new LinkedHashMap<String, String>(metadata) : [:]
     }
 
     @Override

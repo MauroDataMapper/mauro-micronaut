@@ -15,6 +15,7 @@ import org.maurodata.domain.dataflow.DataClassComponent
 import org.maurodata.domain.dataflow.DataElementComponent
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.facet.Annotation
 import org.maurodata.domain.folder.Folder
 import org.maurodata.domain.model.Item
@@ -67,6 +68,7 @@ class ContentHandler {
     @Inject DataModelCacheableRepository dataModelCacheableRepository
     @Inject DataClassCacheableRepository dataClassCacheableRepository
     @Inject AdministeredItemCacheableRepository.DataComponentCacheableRepository dataComponentCacheableRepository
+    @Inject AdministeredItemCacheableRepository.DataComponentItemCacheableRepository dataComponentItemCacheableRepository
     @Inject DataTypeCacheableRepository dataTypeCacheableRepository
     @Inject DataElementCacheableRepository dataElementCacheableRepository
     @Inject EnumerationValueCacheableRepository enumerationValueCacheableRepository
@@ -117,6 +119,7 @@ class ContentHandler {
 
         saveAllByBatch(shreddedContent.dataModels, dataModelCacheableRepository)
         saveAllByBatch(shreddedContent.dataComponents, dataComponentCacheableRepository)
+        saveAllByBatch(shreddedContent.dataComponentItems, dataComponentItemCacheableRepository)
         saveHierarchyByBatch(shreddedContent.dataClasses, dataClassCacheableRepository)
         // Note: didn't batch this one
         ((List<DataClass>) shreddedContent.dataClasses.values().flatten()).each {DataClass dataClass ->
@@ -185,6 +188,7 @@ class ContentHandler {
 
         deleteAllByBatch(shreddedContent.enumerationValues, enumerationValueCacheableRepository)
         deleteAllByBatch(shreddedContent.dataElements, dataElementCacheableRepository)
+        deleteAllByBatch(shreddedContent.dataComponentItems, dataComponentItemCacheableRepository)
         deleteAllByBatch(shreddedContent.dataComponents, dataComponentCacheableRepository)
         deleteAllByBatch(shreddedContent.dataTypes, dataTypeCacheableRepository)
         inBatches(sortById((List<DataClass>) shreddedContent.dataClasses.values().flatten())) {List<DataClass> batch ->
@@ -333,6 +337,17 @@ class ContentHandler {
                 ((AdministeredItemCacheableRepository.DataComponentCacheableRepository) dataComponentCacheableRepository)
                     .readAllByDataModelIds(batch)
             } as Set
+        }
+        if (shreddedContent.dataComponents) {
+            Set<DataComponentItem> componentItems = inBatchesReadSet(shreddedContent.dataComponents*.id) {List<UUID> batch ->
+                dataComponentItemCacheableRepository.readAllByDataComponentIds(batch)
+            }
+            shreddedContent.dataComponentItems = componentItems as Set
+            shreddedContent.dataComponents.each { DataComponent component ->
+                component.dataComponentItems = componentItems.findAll { it.dataComponent?.id == component.id } as List<DataComponentItem>
+            }
+        }
+        if (shreddedContent.dataModels) {
             shreddedContent.dataClasses.put(0, inBatchesReadSet(shreddedContent.dataModels*.id) {List<UUID> batch ->
                 dataClassCacheableRepository.readAllByDataModelIdInAndParentDataClassIsNull(batch)
             })
