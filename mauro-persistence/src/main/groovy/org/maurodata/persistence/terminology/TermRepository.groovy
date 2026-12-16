@@ -60,6 +60,9 @@ abstract class TermRepository implements ModelItemRepository<Term> {
     @Nullable
     abstract List<Term> readAllByTerminologyIdIn(Collection<UUID> terminologyIds)
 
+    @Nullable
+    abstract List<Term> readAllByIdIn(Collection<UUID> termIds)
+
     abstract List<UUID> readAllIdByTerminologyIdIn(Collection<UUID> terminologyIds)
 
     @Override

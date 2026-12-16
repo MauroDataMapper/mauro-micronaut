@@ -305,6 +305,13 @@ class ContentHandler {
                 Set<CodeSetTermDTO> listOfCodeSetTerm = inBatchesReadSet(shreddedContent.codeSets*.id) {List batch ->
                     codeSetCacheableRepository.getCodeSetTerms(batch)
                 }
+                Set<UUID> externalTermIds = listOfCodeSetTerm*.termId as Set<UUID>
+                externalTermIds.removeAll(termMap.keySet())
+                Set<Term> externalTerms = inBatchesReadSet(externalTermIds as List<UUID>) {List<UUID> batch ->
+                    termCacheableRepository.readAllByIdIn(batch)
+                }
+                Map<UUID, Term> externalTermMap = externalTerms.collectEntries {Term term -> [(term.id): term]}
+                termMap.putAll(externalTermMap)
                 listOfCodeSetTerm.each {codeSetTermDTO ->
                     codeSetMap[codeSetTermDTO.codeSetId].terms.add(termMap[codeSetTermDTO.termId])
 
