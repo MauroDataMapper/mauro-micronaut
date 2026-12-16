@@ -103,14 +103,15 @@ class ContentHandler {
         saveAllByBatch(shreddedContent.termRelationships, termRelationshipCacheableRepository)
         saveAllByBatch(shreddedContent.codeSets, codeSetCacheableRepository)
 
-        // TODO: Improve this by doing them in bulk
-        // Actually maybe this happens automatically
-        /*        codeSets.each {codeSet ->
-                    codeSet.terms.each {term ->
-                        codeSetCacheableRepository.addTerm(codeSet.id, term.id)
-                    }
-                }
-        */
+        List<CodeSetTermDTO> codeSetTerms = []
+        shreddedContent.codeSets.each { CodeSet codeSet ->
+            codeSet.terms.each { Term term ->
+                codeSetTerms << new CodeSetTermDTO(codeSetId: codeSet.id, termId: term.id)
+            }
+        }
+        inBatches(codeSetTerms) { List<CodeSetTermDTO> batch ->
+            codeSetCacheableRepository.addTerms(batch)
+        }
 
         saveAllByBatch(shreddedContent.dataModels, dataModelCacheableRepository)
         saveHierarchyByBatch(shreddedContent.dataClasses, dataClassCacheableRepository)
