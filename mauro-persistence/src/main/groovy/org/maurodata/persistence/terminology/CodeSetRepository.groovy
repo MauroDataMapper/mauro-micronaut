@@ -5,6 +5,7 @@ import io.micronaut.core.annotation.NonNull
 import io.micronaut.core.annotation.Nullable
 import io.micronaut.data.annotation.Query
 import io.micronaut.data.jdbc.annotation.JdbcRepository
+import io.micronaut.data.jdbc.runtime.JdbcOperations
 import io.micronaut.data.model.query.builder.sql.Dialect
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
@@ -16,10 +17,7 @@ import org.maurodata.persistence.model.ModelRepository
 import org.maurodata.persistence.terminology.dto.CodeSetDTORepository
 import org.maurodata.persistence.terminology.dto.CodeSetTermDTO
 
-import java.sql.Connection
 import java.sql.PreparedStatement
-import java.sql.SQLException
-import javax.sql.DataSource
 
 @CompileStatic
 @JdbcRepository(dialect = Dialect.POSTGRES)
@@ -30,7 +28,7 @@ abstract class CodeSetRepository implements ModelRepository<CodeSet> {
     }
 
     @Inject
-    DataSource dataSource
+    JdbcOperations jdbcOperations
 
     @Inject
     CodeSetDTORepository codeSetDTORepository
@@ -91,17 +89,15 @@ abstract class CodeSetRepository implements ModelRepository<CodeSet> {
             return
         }
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                 'insert into terminology.code_set_term (code_set_id, term_id) values (?, ?) on conflict do nothing')) {
+        jdbcOperations.prepareStatement(
+            'insert into terminology.code_set_term (code_set_id, term_id) values (?, ?) on conflict do nothing'
+        ) { PreparedStatement statement ->
             for (CodeSetTermDTO codeSetTerm : codeSetTerms) {
                 statement.setObject(1, codeSetTerm.codeSetId)
                 statement.setObject(2, codeSetTerm.termId)
                 statement.addBatch()
             }
             statement.executeBatch()
-        } catch (SQLException e) {
-            throw new RuntimeException('Failed to batch add CodeSet term associations', e)
         }
     }
 
