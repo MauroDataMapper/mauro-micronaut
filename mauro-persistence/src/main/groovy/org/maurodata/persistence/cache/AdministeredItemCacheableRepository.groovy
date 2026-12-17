@@ -14,6 +14,8 @@ import org.maurodata.domain.dataflow.DataElementComponent
 import org.maurodata.domain.dataflow.DataFlow
 import org.maurodata.domain.datamodel.DataClass
 import org.maurodata.domain.datamodel.DataElement
+import org.maurodata.domain.datamodel.DataComponent
+import org.maurodata.domain.datamodel.DataComponentItem
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.domain.datamodel.DataType
 import org.maurodata.domain.datamodel.EnumerationValue
@@ -30,6 +32,8 @@ import org.maurodata.persistence.dataflow.DataElementComponentRepository
 import org.maurodata.persistence.dataflow.DataFlowRepository
 import org.maurodata.persistence.datamodel.DataClassRepository
 import org.maurodata.persistence.datamodel.DataElementRepository
+import org.maurodata.persistence.datamodel.DataComponentRepository
+import org.maurodata.persistence.datamodel.DataComponentItemRepository
 import org.maurodata.persistence.datamodel.DataTypeRepository
 import org.maurodata.persistence.datamodel.EnumerationValueRepository
 import org.maurodata.persistence.datamodel.dto.DataClassExtensionDTO
@@ -236,6 +240,10 @@ abstract class AdministeredItemCacheableRepository<I extends AdministeredItem> e
             ((DataClassRepository) repository).readAllByParentDataClass(parentDataClass)
         }
 
+        List<DataClass> readAllByIdIn(Collection<UUID> itemIds) {
+            ((DataClassRepository) repository).readAllByIdIn(itemIds)
+        }
+
         // not cached
         List<DataClass> readAllByDataModelAndParentDataClassIsNull(DataModel dataModel) {
             ((DataClassRepository) repository).readAllByDataModelAndParentDataClassIsNull(dataModel)
@@ -315,6 +323,54 @@ abstract class AdministeredItemCacheableRepository<I extends AdministeredItem> e
         @Override
         Boolean handles(String domainType) {
             domainClass.simpleName.equalsIgnoreCase(domainType) || (domainClass.simpleName + 'es').equalsIgnoreCase(domainType)
+        }
+    }
+
+    @CompileStatic
+    @Singleton
+    static class DataComponentCacheableRepository extends AdministeredItemCacheableRepository<DataComponent> {
+        DataComponentCacheableRepository(DataComponentRepository repository, ContentsService contentsService) {
+            super(repository, contentsService)
+        }
+
+        List<DataComponent> readAllByDataModel(DataModel dataModel) {
+            ((DataComponentRepository) repository).readAllByDataModel(dataModel)
+        }
+
+        List<DataComponent> readAllByIdIn(Collection<UUID> itemIds) {
+            ((DataComponentRepository) repository).readAllByIdIn(itemIds)
+        }
+
+        List<DataComponent> readAllByDataModelIds(Collection<UUID> dataModelIds) {
+            ((DataComponentRepository) repository).readAllByDataModelIdIn(dataModelIds)
+        }
+
+        List<UUID> readAllIdByDataModelIdIn(Collection<UUID> dataModelIds) {
+            ((DataComponentRepository) repository).readAllIdByDataModelIdIn(dataModelIds)
+        }
+    }
+
+    @Singleton
+    @CompileStatic
+    static class DataComponentItemCacheableRepository extends AdministeredItemCacheableRepository<DataComponentItem> {
+        DataComponentItemCacheableRepository(DataComponentItemRepository repository, ContentsService contentsService) {
+            super(repository, contentsService)
+        }
+
+        List<DataComponentItem> readAllByDataComponent(DataComponent component) {
+            ((DataComponentItemRepository) repository).readAllByDataComponent(component)
+        }
+
+        List<DataComponentItem> readAllByDataComponentIds(Collection<UUID> componentIds) {
+            ((DataComponentItemRepository) repository).readAllByDataComponentIdIn(componentIds)
+        }
+
+        List<UUID> readAllIdByDataComponentIdIn(Collection<UUID> componentIds) {
+            ((DataComponentItemRepository) repository).readAllIdByDataComponentIdIn(componentIds)
+        }
+
+        void deleteAllByDataComponentIdIn(Collection<UUID> componentIds) {
+            ((DataComponentItemRepository) repository).deleteAllByDataComponentIdIn(componentIds)
         }
     }
 

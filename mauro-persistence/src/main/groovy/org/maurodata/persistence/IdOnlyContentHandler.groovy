@@ -13,7 +13,6 @@ import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.domain.datamodel.DataType
 import org.maurodata.domain.datamodel.EnumerationValue
 import org.maurodata.domain.folder.Folder
-import org.maurodata.domain.model.Item
 import org.maurodata.domain.terminology.CodeSet
 import org.maurodata.domain.terminology.Term
 import org.maurodata.domain.terminology.TermRelationship
@@ -61,6 +60,8 @@ class IdOnlyContentHandler {
     @Inject CodeSetCacheableRepository codeSetCacheableRepository
     @Inject DataModelCacheableRepository dataModelCacheableRepository
     @Inject DataClassCacheableRepository dataClassCacheableRepository
+    @Inject AdministeredItemCacheableRepository.DataComponentCacheableRepository dataComponentCacheableRepository
+    @Inject AdministeredItemCacheableRepository.DataComponentItemCacheableRepository dataComponentItemCacheableRepository
     @Inject DataTypeCacheableRepository dataTypeCacheableRepository
     @Inject DataElementCacheableRepository dataElementCacheableRepository
     @Inject EnumerationValueCacheableRepository enumerationValueCacheableRepository
@@ -80,6 +81,7 @@ class IdOnlyContentHandler {
     @Inject FacetCacheableRepository.RuleCacheableRepository ruleRepository
     @Inject RuleRepresentationCacheableRepository ruleRepresentationCacheableRepository
     @Inject FacetCacheableRepository.SemanticLinkCacheableRepository semanticLinkRepository
+    @Inject FacetCacheableRepository.ItemLinkCacheableRepository itemLinkRepository
     @Inject SummaryMetadataCacheableRepository summaryMetadataCacheableRepository
     @Inject SummaryMetadataReportCacheableRepository summaryMetadataReportCacheableRepository
     @Inject VersionLinkCacheableRepository versionLinkCacheableRepository
@@ -106,6 +108,7 @@ class IdOnlyContentHandler {
             versionLinkCacheableRepository.deleteByMultiFacetAwareItemIdIn(batch)
             summaryMetadataCacheableRepository.deleteByMultiFacetAwareItemIdIn(batch)
             semanticLinkRepository.deleteByMultiFacetAwareItemIdIn(batch)
+            itemLinkRepository.deleteByMultiFacetAwareItemIdIn(batch)
             ruleRepository.deleteByMultiFacetAwareItemIdIn(batch)
             referenceFileRepository.deleteByMultiFacetAwareItemIdIn(batch)
             editCacheableRepository.deleteByMultiFacetAwareItemIdIn(batch)
@@ -146,6 +149,10 @@ class IdOnlyContentHandler {
         }
         inBatches(parentDomains["DataElement"]?.sort(), batchSize) {List<UUID> batch ->
             dataElementCacheableRepository.deleteAllByIdIn(batch)
+        }
+        inBatches(parentDomains["DataComponent"]?.sort(), batchSize) {List<UUID> batch ->
+            dataComponentItemCacheableRepository.deleteAllByDataComponentIdIn(batch)
+            dataComponentCacheableRepository.deleteAllByIdIn(batch)
         }
         inBatches(parentDomains["DataType"]?.sort(), batchSize) {List<UUID> batch ->
             dataTypeCacheableRepository.deleteAllByIdIn(batch)
@@ -198,14 +205,6 @@ class IdOnlyContentHandler {
 
     }
 
-
-    private static <T extends Item> List<T> sortById(List<T> items) {
-        return items.sort {it.id}
-    }
-
-    private static <T extends Item> Set<T> sortById(Set<T> items) {
-        return items.sort {it.id} as Set<T>
-    }
 
     private static <T> void inBatches(final List<T> items, final int batchSize, @DelegatesTo(List) Closure saver) {
         if (items == null || items.isEmpty()) {
@@ -431,6 +430,20 @@ class IdOnlyContentHandler {
             }
         }
         allItems.addAll(parentDomains['DataModel']?:[])
+
+        if (parentDomains['DataModel']) {
+            parentDomains['DataComponent'] = inBatchesReadSet(parentDomains['DataModel'], batchSize) {List<UUID> batch ->
+                ((org.maurodata.persistence.datamodel.DataComponentRepository) dataComponentCacheableRepository.repository).readAllIdByDataModelIdIn(batch)
+            }
+        }
+        allItems.addAll(parentDomains['DataComponent'] ?: [])
+
+        if (parentDomains['DataComponent']) {
+            parentDomains['DataComponentItem'] = inBatchesReadSet(parentDomains['DataComponent'], batchSize) {List<UUID> batch ->
+                dataComponentItemCacheableRepository.readAllIdByDataComponentIdIn(batch)
+            }
+        }
+        allItems.addAll(parentDomains['DataComponentItem'] ?: [])
 
         final List<UUID> allDataClasses = []
         if (parentDomains['DataModel']) {

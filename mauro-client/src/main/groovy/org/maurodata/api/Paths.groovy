@@ -117,6 +117,19 @@ interface Paths {
     String ALL_DATA_CLASSES_PAGED = '/api/dataModels/{dataModelId}/allDataClasses{?params*}'
 
     /*
+    * DataFlowNetworkApi
+    */
+    String DATA_FLOW_NETWORK_COMPONENT_LIST = '/api/dataModels/{dataModelId}/dataFlowNetwork/components'
+    String DATA_FLOW_NETWORK_COMPONENT_ID = '/api/dataModels/{dataModelId}/dataFlowNetwork/components/{id}'
+
+    /*
+    * DataComponentRefinementApi
+    */
+    String DATA_COMPONENT_REFINEMENT_LIST = '/api/dataModels/{dataModelId}/components/{componentId}/refinements'
+    String DATA_COMPONENT_REFINEMENT_ID = '/api/dataModels/{dataModelId}/components/{componentId}/refinements/{id}'
+    String DATA_COMPONENT_REFINEMENT_ROOTS = '/api/dataModels/{dataModelId}/componentRefinementRoots'
+
+    /*
     * DataElementApi
     */
     String DATA_ELEMENT_LIST = '/api/dataModels/{dataModelId}/dataClasses/{dataClassId}/dataElements'
@@ -219,6 +232,16 @@ interface Paths {
     String SEMANTIC_LINKS_LIST = '/api/{domainType}/{domainId}/semanticLinks'
     String SEMANTIC_LINKS_ID = '/api/{domainType}/{domainId}/semanticLinks/{id}'
     String SEMANTIC_LINKS_LIST_PAGED = '/api/{domainType}/{domainId}/semanticLinks{?params*}'
+
+    String DATA_FLOW_NETWORK_SOURCE_LIST = '/api/{domainType}/{domainId}/dataFlowNetwork/sources'
+    String DATA_FLOW_NETWORK_SOURCE_ID = '/api/{domainType}/{domainId}/dataFlowNetwork/sources/{id}'
+
+    /*
+    * ItemLinkGraphApi
+    */
+    String ITEM_LINK_KINDS = '/api/itemLinks/kinds'
+    String ITEM_LINK_GRAPH = '/api/{domainType}/{domainId}/incomingLinks{?linkTypes*,includeChildren,includeMetadata,includeAnnotations}'
+    String ITEM_LINK_OUTGOING_GRAPH = '/api/{domainType}/{domainId}/outgoingLinks{?linkTypes*,includeMetadata,includeAnnotations}'
 
     /*
     * RuleApi
