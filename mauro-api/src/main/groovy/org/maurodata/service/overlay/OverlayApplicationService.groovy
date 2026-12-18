@@ -440,8 +440,9 @@ class OverlayApplicationService {
             accepted = policy == OverlayActionPolicy.ALWAYS ||
                 (policy == OverlayActionPolicy.OVERWRITE_IF_EMPTY && isEmptyValue(before))
             if (policy == OverlayActionPolicy.ADD) throw new HttpStatusException(HttpStatus.BAD_REQUEST, 'Add policy is only supported for metadata values')
+            Object convertedValue = accepted ? convertValue(action.value, propertyType, field) : null
             if (accepted && !dryRun) {
-                item[field] = convertValue(action.value, propertyType, field)
+                item[field] = convertedValue
                 repositoryService.getAdministeredItemRepository(item.class).update(item)
             }
         } else if ((action.type ?: '').equalsIgnoreCase('metadata')) {
