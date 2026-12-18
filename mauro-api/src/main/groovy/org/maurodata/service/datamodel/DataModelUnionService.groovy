@@ -47,13 +47,13 @@ class DataModelUnionService {
     DataModel build(DataModelUnionRequestDTO request) {
         Selection selection = select(request)
         DataModel union = new DataModel(label: request.label?.trim() ?: 'DataModel union')
-        Map<String, DataClass> classByStructure = [:]
+        Map<List<String>, DataClass> classByStructure = [:]
         IdentityHashMap<DataElement, Set<String>> sourceTypeLabelsByUnionElement = new IdentityHashMap<>()
         selection.models.each { DataModel source ->
             DataModel withContent = contentsService.loadWithContent(source)
             withContent.setAssociations()
             withContent.dataClasses?.each { DataClass dataClass ->
-                addClass(dataClass, null, union, classByStructure, sourceTypeLabelsByUnionElement)
+                addClass(dataClass, null, [], union, classByStructure, sourceTypeLabelsByUnionElement)
             }
         }
         applyStubDataTypes(union, sourceTypeLabelsByUnionElement)
@@ -112,11 +112,13 @@ class DataModelUnionService {
         dataModelRepository.readAllByFolderIdIn(folderIds)
     }
 
-    private static void addClass(DataClass source, DataClass parent, DataModel target,
-                                 Map<String, DataClass> classByStructure,
+    private static void addClass(DataClass source, DataClass parent, List<String> parentPath, DataModel target,
+                                 Map<List<String>, DataClass> classByStructure,
                                  IdentityHashMap<DataElement, Set<String>> sourceTypeLabelsByUnionElement) {
-        String key = parent ? parentKey(parent) + '|' + source.label : source.label
-        DataClass destination = classByStructure[key]
+        List<String> structurePath = new ArrayList<String>(parentPath)
+        structurePath.add(source.label)
+        List<String> key = Collections.unmodifiableList(structurePath)
+        DataClass destination = classByStructure.get(key)
         if (!destination) {
             destination = new DataClass(label: source.label, dataModel: target, parentDataClass: parent,
                 dataClasses: [], dataElements: [])
@@ -142,7 +144,7 @@ class DataModelUnionService {
             labels.add(element.dataType.label)
         }
         source.dataClasses?.each { DataClass child ->
-            addClass(child, destination, target, classByStructure, sourceTypeLabelsByUnionElement)
+            addClass(child, destination, structurePath, target, classByStructure, sourceTypeLabelsByUnionElement)
         }
     }
 
@@ -158,16 +160,6 @@ class DataModelUnionService {
             }
             element.dataType = stub
         }
-    }
-
-    private static String parentKey(DataClass dataClass) {
-        List<String> labels = []
-        DataClass current = dataClass
-        while (current) {
-            labels.add(0, current.label)
-            current = current.parentDataClass
-        }
-        labels.join('|')
     }
 
     private static Map<String, String> identity(DataModel model) {
