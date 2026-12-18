@@ -352,6 +352,8 @@ abstract class ModelController<M extends Model> extends AdministeredItemControll
         }
         M current = getExistingWithContent(id)
         M successor = getExistingWithContent(request.successorModelId)
+        accessControlService.checkRole(Role.EDITOR, current)
+        accessControlService.checkRole(Role.EDITOR, successor)
         pathRepository.readParentItems(current)
         pathRepository.readParentItems(successor)
         if (!current.is(current.getModelWithVersion())) {
