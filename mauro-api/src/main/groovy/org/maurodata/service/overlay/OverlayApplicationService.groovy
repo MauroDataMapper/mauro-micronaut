@@ -49,6 +49,7 @@ class OverlayApplicationService {
     static final String NAMESPACE = 'org.maurodata.overlay'
     static final String SOURCES_KEY = 'source'
     static final int MAX_ANNOTATION_MATCHED_PATHS = 50
+    private static final Set<String> WRITABLE_VALUE_FIELDS = ['description', 'minMultiplicity', 'maxMultiplicity'] as Set<String>
 
     final RepositoryService repositoryService
     final ContentsService contentsService
@@ -505,11 +506,7 @@ class OverlayApplicationService {
 
     private static Class writableScalarPropertyType(AdministeredItem item, String field) {
         if (!field) throw new HttpStatusException(HttpStatus.BAD_REQUEST, 'Overlay value actions require a field or path attribute')
-        Set<String> protectedFields = ['id', 'version', 'dateCreated', 'lastUpdated', 'createdBy', 'catalogueUser',
-            'domainType', 'path', 'localPath', 'breadcrumbs', 'availableActions', 'parent', 'owner', 'folder',
-            'metadata', 'classifiers', 'edits', 'summaryMetadata', 'rules', 'annotations', 'referenceFiles',
-            'semanticLinks', 'modelVersion', 'modelVersionTag', 'branchName', 'modelType'] as Set<String>
-        if (protectedFields.contains(field)) throw new HttpStatusException(HttpStatus.BAD_REQUEST, "Protected Overlay value field: $field")
+        if (!WRITABLE_VALUE_FIELDS.contains(field)) throw new HttpStatusException(HttpStatus.BAD_REQUEST, "Unsupported Overlay value field: $field")
         def property = item.hasProperty(field)
         if (!property?.properties?.setter) throw new HttpStatusException(HttpStatus.BAD_REQUEST, "Unsupported Overlay value field: $field")
         Class propertyType = property.type
