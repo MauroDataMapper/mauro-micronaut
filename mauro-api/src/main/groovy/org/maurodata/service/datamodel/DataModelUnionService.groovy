@@ -132,10 +132,6 @@ class DataModelUnionService {
                 unionElement = new DataElement(label: element.label, dataModel: target, dataClass: destination)
                 destination.dataElements.add(unionElement)
             }
-            if (!element.dataType?.label) {
-                throw new HttpStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "DataElement '${element.label}' in DataClass '${source.label}' has no labelled DataType")
-            }
             Set<String> labels = sourceTypeLabelsByUnionElement.get(unionElement)
             if (!labels) {
                 labels = new TreeSet<String>()
