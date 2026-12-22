@@ -9,8 +9,11 @@ import groovy.transform.CompileStatic
 import groovy.util.logging.Slf4j
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import org.maurodata.domain.model.Item
 import org.maurodata.visitor.common.SmallExportVisitor
 import org.maurodata.visitor.common.TreeifyVisitor
+
+import java.time.Instant
 
 @CompileStatic
 @Slf4j
@@ -28,6 +31,7 @@ class JsonCodeSetExporterPlugin implements CodeSetExporterPlugin {
 
     @Override
     byte[] exportModel(CodeSet codeSet) {
+        ExportItemDates.ensureTopLevelDates(codeSet)
         ExportModel exportModel = new ExportModel(this)
         exportModel.codeSet = codeSet
         objectMapper.writeValueAsBytes(exportModel)
@@ -45,18 +49,20 @@ class JsonCodeSetExporterPlugin implements CodeSetExporterPlugin {
 
     @Override
     byte[] exportModels(Collection<CodeSet> codeSets) {
+        List<CodeSet> topLevelItems = codeSets.toList()
+        Map<Item, List<Instant>> topLevelDates = ExportItemDates.captureTopLevelDates(topLevelItems)
         ExportModel exportModel = new ExportModel(this)
-        if(codeSets.size() > 1) {
-            exportModel.codeSets = codeSets.toList()
+        if(topLevelItems.size() > 1) {
+            exportModel.codeSets = topLevelItems
         } else {
-            exportModel.codeSet = codeSets[0]
+            exportModel.codeSet = topLevelItems[0]
         }
         def visitor = new TreeifyVisitor() + new SmallExportVisitor()
 
-        codeSets.each {codeSet ->
+        topLevelItems.each { CodeSet codeSet ->
             codeSet.accept(visitor)
         }
-
+        ExportItemDates.restoreTopLevelDates(topLevelDates)
         objectMapper.writeValueAsBytes(exportModel)
     }
 

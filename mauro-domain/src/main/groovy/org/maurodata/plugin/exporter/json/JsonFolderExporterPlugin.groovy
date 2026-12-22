@@ -8,11 +8,14 @@ import groovy.util.logging.Slf4j
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.maurodata.domain.folder.Folder
+import org.maurodata.domain.model.Item
 import org.maurodata.export.ExportModel
 import org.maurodata.plugin.JsonPluginConstants
 import org.maurodata.plugin.exporter.FolderExporterPlugin
 import org.maurodata.visitor.common.SmallExportVisitor
 import org.maurodata.visitor.common.TreeifyVisitor
+
+import java.time.Instant
 
 @Slf4j
 @Singleton
@@ -30,6 +33,7 @@ class JsonFolderExporterPlugin implements FolderExporterPlugin {
 
     @Override
     byte[] exportModel(Folder folder) {
+        ExportItemDates.ensureTopLevelDates(folder)
         Map<UUID, Folder> foldersMap = [:]
         addAllFoldersToMap(folder, foldersMap)
 
@@ -61,17 +65,21 @@ class JsonFolderExporterPlugin implements FolderExporterPlugin {
 
     @Override
     byte[] exportModels(Collection<Folder> folders) {
+        List<Folder> topLevelFolders = folders.toList()
+        Map<Item, List<Instant>> topLevelDates =
+            ExportItemDates.captureTopLevelDates(topLevelFolders)
         ExportModel exportModel = new ExportModel(this)
-        if(folders.size() > 1) {
-            exportModel.folders = folders.toList()
+        if(topLevelFolders.size() > 1) {
+            exportModel.folders = topLevelFolders
         } else {
-            exportModel.folder = folders[0]
+            exportModel.folder = topLevelFolders[0]
         }
         def visitor = new TreeifyVisitor() + new SmallExportVisitor()
 
-        folders.each {folder ->
+        topLevelFolders.each { Folder folder ->
             folder.accept(visitor)
         }
+        ExportItemDates.restoreTopLevelDates(topLevelDates)
         objectMapper.writeValueAsBytes(exportModel)
     }
 

@@ -8,8 +8,11 @@ import jakarta.inject.Singleton
 import org.maurodata.domain.terminology.Terminology
 import org.maurodata.export.ExportModel
 import org.maurodata.plugin.exporter.TerminologyExporterPlugin
+import org.maurodata.domain.model.Item
 import org.maurodata.visitor.common.SmallExportVisitor
 import org.maurodata.visitor.common.TreeifyVisitor
+
+import java.time.Instant
 
 @CompileStatic
 @Slf4j
@@ -27,6 +30,7 @@ class JsonTerminologyExporterPlugin implements TerminologyExporterPlugin {
 
     @Override
     byte[] exportModel(Terminology terminology) {
+        ExportItemDates.ensureTopLevelDates(terminology)
         ExportModel exportModel = new ExportModel(this)
         exportModel.terminology = terminology
         objectMapper.writeValueAsBytes(exportModel)
@@ -49,19 +53,20 @@ class JsonTerminologyExporterPlugin implements TerminologyExporterPlugin {
 
     @Override
     byte[] exportModels(Collection<Terminology> terminologies) {
+        List<Terminology> topLevelItems = terminologies.toList()
+        Map<Item, List<Instant>> topLevelDates = ExportItemDates.captureTopLevelDates(topLevelItems)
         ExportModel exportModel = new ExportModel(this)
-        if(terminologies.size() > 1) {
-            exportModel.terminologies = terminologies.toList()
+        if(topLevelItems.size() > 1) {
+            exportModel.terminologies = topLevelItems
         } else {
-            exportModel.terminology = terminologies[0]
+            exportModel.terminology = topLevelItems[0]
         }
         def visitor = new TreeifyVisitor() + new SmallExportVisitor()
 
-        terminologies.each {terminology ->
+        topLevelItems.each { Terminology terminology ->
             terminology.accept(visitor)
         }
-
+        ExportItemDates.restoreTopLevelDates(topLevelDates)
         objectMapper.writeValueAsBytes(exportModel)
-
     }
 }
