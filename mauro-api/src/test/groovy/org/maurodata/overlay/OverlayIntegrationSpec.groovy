@@ -1,5 +1,7 @@
 package org.maurodata.overlay
 
+import org.maurodata.api.overlay.OverlayRuleMoveDTO
+
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.exceptions.HttpClientResponseException
@@ -171,7 +173,7 @@ class OverlayIntegrationSpec extends CommonDataSpec {
 
         when:
         OverlayRule moved = overlayApi.moveRule(overlay.id, allRules[1].id,
-            new org.maurodata.api.overlay.OverlayRuleMoveDTO(beforeRuleId: allRules[0].id))
+            new OverlayRuleMoveDTO(beforeRuleId: allRules[0].id))
         List<OverlayRule> reordered = overlayApi.listRules(overlay.id, new PaginationParams(max: 0)).items
 
         then:
