@@ -8,6 +8,7 @@ import jakarta.inject.Singleton
 import org.maurodata.domain.datamodel.DataModel
 import org.maurodata.export.ExportModel
 import org.maurodata.plugin.exporter.DataModelExporterPlugin
+import org.maurodata.visitor.GenericDomainTraversalVisitor
 import org.maurodata.visitor.common.SmallExportVisitor
 import org.maurodata.visitor.common.TreeifyVisitor
 
@@ -27,6 +28,7 @@ class JsonDataModelExporterPlugin implements DataModelExporterPlugin {
 
     @Override
     byte[] exportModel(DataModel dataModel) {
+        ExportItemDates.applyDatePolicy(dataModel)
         ExportModel exportModel = new ExportModel(this)
         exportModel.dataModel = dataModel
         objectMapper.writeValueAsBytes(exportModel)
@@ -44,16 +46,23 @@ class JsonDataModelExporterPlugin implements DataModelExporterPlugin {
 
     @Override
     byte[] exportModels(Collection<DataModel> dataModels) {
+        List<DataModel> topLevelModels = dataModels.toList()
         ExportModel exportModel = new ExportModel(this)
-        if(dataModels.size() > 1) {
-            exportModel.dataModels = dataModels.toList()
+        if(topLevelModels.size() > 1) {
+            exportModel.dataModels = topLevelModels
         } else {
-            exportModel.dataModel = dataModels[0]
+            exportModel.dataModel = topLevelModels[0]
         }
-        def visitor = new TreeifyVisitor() + new SmallExportVisitor()
+        SmallExportVisitor smallExportVisitor = new SmallExportVisitor()
+        GenericDomainTraversalVisitor visitor = new TreeifyVisitor() + smallExportVisitor
 
-        dataModels.each {dataModel ->
-            dataModel.accept(visitor)
+        topLevelModels.each { DataModel dataModel ->
+            smallExportVisitor.beginRoot(dataModel)
+            try {
+                dataModel.accept(visitor)
+            } finally {
+                smallExportVisitor.endRoot()
+            }
         }
         objectMapper.writeValueAsBytes(exportModel)
     }

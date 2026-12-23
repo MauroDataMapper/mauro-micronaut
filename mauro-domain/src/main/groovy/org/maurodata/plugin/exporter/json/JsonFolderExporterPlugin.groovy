@@ -8,11 +8,14 @@ import groovy.util.logging.Slf4j
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import org.maurodata.domain.folder.Folder
+import org.maurodata.domain.model.Model
 import org.maurodata.export.ExportModel
 import org.maurodata.plugin.JsonPluginConstants
 import org.maurodata.plugin.exporter.FolderExporterPlugin
+import org.maurodata.visitor.GenericDomainTraversalVisitor
 import org.maurodata.visitor.common.SmallExportVisitor
 import org.maurodata.visitor.common.TreeifyVisitor
+
 
 @Slf4j
 @Singleton
@@ -30,6 +33,7 @@ class JsonFolderExporterPlugin implements FolderExporterPlugin {
 
     @Override
     byte[] exportModel(Folder folder) {
+        ExportItemDates.applyDatePolicy(folder)
         Map<UUID, Folder> foldersMap = [:]
         addAllFoldersToMap(folder, foldersMap)
 
@@ -61,18 +65,35 @@ class JsonFolderExporterPlugin implements FolderExporterPlugin {
 
     @Override
     byte[] exportModels(Collection<Folder> folders) {
+        List<Folder> topLevelFolders = folders.toList()
         ExportModel exportModel = new ExportModel(this)
-        if(folders.size() > 1) {
-            exportModel.folders = folders.toList()
+        if(topLevelFolders.size() > 1) {
+            exportModel.folders = topLevelFolders
         } else {
-            exportModel.folder = folders[0]
+            exportModel.folder = topLevelFolders[0]
         }
-        def visitor = new TreeifyVisitor() + new SmallExportVisitor()
+        Set<Model> includedVersionedFolders =
+            Collections.newSetFromMap(new IdentityHashMap<Model, Boolean>())
+        topLevelFolders.each { Folder folder -> addVersionedFolders(folder, includedVersionedFolders) }
+        SmallExportVisitor smallExportVisitor = new SmallExportVisitor()
+        GenericDomainTraversalVisitor visitor = new TreeifyVisitor() + smallExportVisitor
 
-        folders.each {folder ->
-            folder.accept(visitor)
+        topLevelFolders.each { Folder folder ->
+            smallExportVisitor.beginRoot(folder, includedVersionedFolders)
+            try {
+                folder.accept(visitor)
+            } finally {
+                smallExportVisitor.endRoot()
+            }
         }
         objectMapper.writeValueAsBytes(exportModel)
+    }
+
+    private static void addVersionedFolders(Folder folder, Set<Model> versionedFolders) {
+        if (folder.domainType == 'VersionedFolder') {
+            versionedFolders.add(folder)
+        }
+        folder.childFolders.each { Folder childFolder -> addVersionedFolders(childFolder, versionedFolders) }
     }
 
     void addAllFoldersToMap(JsonNode folder, Map<UUID, JsonNode> foldersMap) {
