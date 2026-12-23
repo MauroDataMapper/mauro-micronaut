@@ -402,6 +402,32 @@ class OverlayIntegrationSpec extends CommonDataSpec {
         !unchanged.metadata.any { it.namespace == 'org.maurodata.overlay' && it.key == 'source' }
     }
 
+    void 'only new items compares each target identity when one suffix rule matches old and new items'() {
+        given:
+        Folder folder = folderApi.create(new Folder(label: 'Overlay new-item comparison folder'))
+        DataModel previousModel = dataModelApi.create(folder.id, new DataModel(label: 'Previous document model'))
+        dataClassApi.create(previousModel.id, new DataClass(label: 'legacy_Customer'))
+        DataModel refreshedModel = dataModelApi.create(folder.id, new DataModel(label: 'Refreshed document model'))
+        DataClass existingClass = dataClassApi.create(refreshedModel.id, new DataClass(label: 'legacy_Customer'))
+        DataClass newClass = dataClassApi.create(refreshedModel.id, new DataClass(label: 'new_Customer'))
+        Overlay overlay = overlayApi.create(folder.id, new Overlay(label: 'New customer documentation', overlayRules: [
+            new OverlayRule(match: new ModelPathMatch(path: new Path('dc:Customer'), matchPathSuffix: true,
+                matchFirstNodeIdentifierSuffix: true),
+                actions: [new OverlayAction(type: 'value', field: 'description', value: 'Source documentation')])
+        ]))
+
+        when:
+        OverlayApplicationResponseDTO response = overlayApi.apply(new OverlayApplicationDTO(
+            rootDomainType: 'DataModel', rootId: refreshedModel.id, overlayIds: [overlay.id],
+            onlyNewItemsComparedWithRootId: previousModel.id))
+
+        then:
+        response.matchedActions == 2
+        response.appliedActions == 1
+        dataClassApi.show(refreshedModel.id, existingClass.id).description == null
+        dataClassApi.show(refreshedModel.id, newClass.id).description == 'Source documentation'
+    }
+
     void 'a path without model identifiers errors across multiple Models unless explicitly allowed'() {
         given:
         Folder folder = folderApi.create(new Folder(label: 'Overlay ambiguity folder'))
