@@ -1,0 +1,43 @@
+name: Release Build
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    uses: MauroDataMapper/mauro-ci/.github/workflows/gradle-test.yml@928fe9979c03f8b1323c4aa15368d1078cff6813
+
+  lint:
+    permissions:
+      contents: read
+    uses: MauroDataMapper/mauro-ci/.github/workflows/megalinter.yml@928fe9979c03f8b1323c4aa15368d1078cff6813
+    with:
+      language: groovy
+      scan-mode: full
+
+  publish-maven-central:
+    needs: [test, lint]
+    permissions:
+      contents: read
+    uses: MauroDataMapper/mauro-ci/.github/workflows/gradle-publish.yml@928fe9979c03f8b1323c4aa15368d1078cff6813
+    with:
+      target: maven-central
+    secrets:
+      SIGNING_KEY: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+      REPOSITORY_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+      REPOSITORY_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+
+  publish-docker:
+    needs: [test, lint]
+    permissions:
+      contents: read
+    uses: MauroDataMapper/mauro-ci/.github/workflows/docker-publish.yml@928fe9979c03f8b1323c4aa15368d1078cff6813
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
