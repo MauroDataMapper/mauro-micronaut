@@ -95,6 +95,21 @@ class OverlayApplicationEngine {
         root instanceof Model ? root.id : null
     }
 
+    private static boolean sameItemIdentity(AdministeredItem item, AdministeredItem root,
+                                            AdministeredItem previousItem, AdministeredItem previousRoot) {
+        if (item.domainType != previousItem.domainType) return false
+        List<Path.PathNode> itemPath = item.path?.nodes
+        List<Path.PathNode> rootPath = root.path?.nodes
+        List<Path.PathNode> previousItemPath = previousItem.path?.nodes
+        List<Path.PathNode> previousRootPath = previousRoot.path?.nodes
+        if (itemPath == null || rootPath == null || previousItemPath == null || previousRootPath == null ||
+            itemPath.size() < rootPath.size() || previousItemPath.size() < previousRootPath.size()) return false
+        List<String> relativePath = itemPath.drop(rootPath.size()).collect { Path.PathNode node -> node.toString() }
+        List<String> previousRelativePath = previousItemPath.drop(previousRootPath.size())
+            .collect { Path.PathNode node -> node.toString() }
+        relativePath == previousRelativePath
+    }
+
     static OverlayApplicationPlan plan(AdministeredItem root, List<Overlay> overlays,
                                        IdentityHashMap<OverlayRule, List<AdministeredItem>> indexedMatches,
                                        List<AdministeredItem> items, AdministeredItem comparisonRoot = null,
@@ -137,7 +152,7 @@ class OverlayApplicationEngine {
                         else trace.matchedPathsTruncated = true
                     }
                     if (comparisonRoot && comparisonItems.any { AdministeredItem oldItem ->
-                        matchesPath(oldItem, comparisonRoot, rule.match)
+                        sameItemIdentity(item, root, oldItem, comparisonRoot)
                     }) return
                     plan.actions.add(new OverlayPlannedAction(overlay: overlay, rule: rule, item: item,
                         action: action, field: action.field ?: pathAttribute, annotationTrace: trace))
