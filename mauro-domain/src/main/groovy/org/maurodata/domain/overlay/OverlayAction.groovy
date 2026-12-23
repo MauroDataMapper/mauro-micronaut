@@ -20,7 +20,7 @@ class OverlayAction {
     String label
     /** Description for an annotation action. */
     String description
-    /** always (default), ifEmpty, or add. */
+    /** always (default), overwriteIfEmpty, or add. */
     String policy = OverlayActionPolicy.ALWAYS.identifier
     /** Provenance for the value supplied by this action. */
     String source
