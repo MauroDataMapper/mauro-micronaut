@@ -25,7 +25,7 @@ class  JsonDataFlowExporterPlugin implements DataFlowExporterPlugin {
 
     @Override
     byte[] exportModelItem(DataFlow dataFlow) {
-        ExportItemDates.ensureTopLevelDates(dataFlow)
+        ExportItemDates.applyDatePolicy(dataFlow)
         ExportModel exportModel = new ExportModel(this)
         exportModel.dataFlow = dataFlow
         objectMapper.writeValueAsBytes(exportModel)
@@ -44,7 +44,7 @@ class  JsonDataFlowExporterPlugin implements DataFlowExporterPlugin {
 
     @Override
     byte[] exportModelItems(Collection<DataFlow> dataFlows) {
-        dataFlows.each { DataFlow dataFlow -> ExportItemDates.ensureTopLevelDates(dataFlow) }
+        dataFlows.each { DataFlow dataFlow -> ExportItemDates.applyDatePolicy(dataFlow) }
         ExportModel exportModel = new ExportModel(this)
         exportModel.dataFlows = dataFlows.toList()
         objectMapper.writeValueAsBytes(exportModel)
