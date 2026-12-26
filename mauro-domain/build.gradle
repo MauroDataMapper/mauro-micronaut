@@ -17,6 +17,6 @@ dependencies {
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
 
     // For importer parameters introspection
-    implementation('org.apache.commons:commons-lang3:3.21.0')
+    implementation('org.apache.commons:commons-lang3:3.22.0')
 }
 
